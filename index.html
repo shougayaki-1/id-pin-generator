@@ -1,178 +1,111 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>開成祭チケット発行システム | 導入ポータル</title>
-    <!-- Material Symbols & Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>開成祭チケット発行システム | 導入ガイド</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="script.js"></script>
 </head>
-<body>
-
-    <!-- Header Navigation -->
-    <header class="app-bar">
-        <div class="app-bar-container">
-            <span class="app-bar-title">
-                <span class="material-icons-outlined">vpn_key</span>
-                開成祭チケット発行システム
-            </span>
-            <nav class="nav-links">
-                <a href="#features">特徴</a>
-                <a href="#usage">利用の流れ</a>
-                <a href="#security">安全の仕組み</a>
-                <a href="app.html" download="kaiseisai_ticket_system.html" class="btn-filled btn-sm" id="nav-dl-btn">
-                    <span class="material-icons-outlined">download</span>
-                    アプリをダウンロード
-                </a>
-            </nav>
-        </div>
-    </header>
-
-    <main class="main-content">
-        <!-- Hero Section -->
-        <section class="hero-section">
-            <div class="hero-content">
-                <span class="badge">完全ローカル動作型ツール</span>
-                <h1 class="hero-title">生徒の回答とチケットIDを<br>安全に、すばやく結合。</h1>
-                <p class="hero-subtitle">
-                    Microsoft Formsの回答CSVデータを、オフライン環境で安全に名寄せ・整理し、Word差し込み印刷やWeb発券システム向けのデータを一括生成します。
-                </p>
-                <div class="hero-actions">
-                    <a href="app.html" download="kaiseisai_ticket_system.html" class="btn-filled btn-lg" id="hero-dl-btn">
-                        <span class="material-icons-outlined">download</span>
-                        システム（HTML）をダウンロード
-                    </a>
-                    <a href="#usage" class="btn-outlined btn-lg">
-                        使い方を見る
-                    </a>
-                </div>
-            </div>
-            <div class="hero-visual">
-                <!-- Visual Card Mockup mimicking M3 design -->
-                <div class="visual-card">
-                    <div class="card-header">
-                        <span class="material-icons-outlined text-primary">security</span>
-                        <h3>完全オフライン・安全処理</h3>
-                    </div>
-                    <div class="card-body">
-                        <p>名簿や回答データはインターネットへ一切送信されません。すべての処理はお使いのPCのブラウザ内部で完結します。</p>
-                        <div class="visual-badge-list">
-                            <span class="v-badge"><span class="material-icons-outlined">check</span>名寄せ重複防止</span>
-                            <span class="v-badge"><span class="material-icons-outlined">check</span>制限枠超過カット</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Features Section -->
-        <section id="features" class="section-container">
-            <h2 class="section-title">主な機能と特徴</h2>
-            <div class="grid-3col">
-                <!-- Card 1 -->
-                <div class="m3-card">
-                    <div class="m3-card-icon bg-primary-container text-on-primary-container">
-                        <span class="material-icons-outlined">shield</span>
-                    </div>
-                    <h3 class="m3-card-title">徹底された個人情報保護</h3>
-                    <p class="m3-card-text">
-                        アップロードやコピーしたデータが外部のサーバーに送られることはありません。自治体や学校のセキュリティポリシーに準拠した運用が可能です。
-                    </p>
-                </div>
-                <!-- Card 2 -->
-                <div class="m3-card">
-                    <div class="m3-card-icon bg-secondary-container text-on-secondary-container">
-                        <span class="material-icons-outlined">content_paste</span>
-                    </div>
-                    <h3 class="m3-card-title">コピペによる確実な読込</h3>
-                    <p class="m3-card-text">
-                        「CSV保存 → メモ帳で開く → コピペ」というシンプルな入力フローにより、公務用PC等のアップロード制限を回避。最も安定したデータ取り込みを実現します。
-                    </p>
-                </div>
-                <!-- Card 3 -->
-                <div class="m3-card">
-                    <div class="m3-card-icon bg-tertiary-container text-on-tertiary-container">
-                        <span class="material-icons-outlined">auto_awesome</span>
-                    </div>
-                    <h3 class="m3-card-title">賢い自動クレンジング</h3>
-                    <p class="m3-card-text">
-                        生徒が手入力した「年組番号」の表記揺れ（全角・半角・不要なハイフン等）を自動的に標準化。タイムスタンプに基づく最新回答の自動名寄せも行います。
-                    </p>
-                </div>
-            </div>
-        </section>
-
-        <!-- Usage Flow Section -->
-        <section id="usage" class="section-container bg-surface-variant">
-            <h2 class="section-title">利用のながれ</h2>
-            <div class="flow-timeline">
-                <!-- Step 1 -->
-                <div class="flow-step">
-                    <div class="step-number">1</div>
-                    <div class="step-content">
-                        <h3>ツールをダウンロード・起動</h3>
-                        <p>本サイトからHTMLファイルをダウンロードし、ダブルクリックしてブラウザで起動します。インターネット接続は不要です。</p>
-                    </div>
-                </div>
-                <!-- Step 2 -->
-                <div class="flow-step">
-                    <div class="step-number">2</div>
-                    <div class="step-content">
-                        <h3>空チケット（ID/PIN）の生成</h3>
-                        <p>「ID/PINの新規生成」メニューから、必要な枚数分の空チケットデータをランダム作成し、CSVとして一度保存します。</p>
-                    </div>
-                </div>
-                <!-- Step 3 -->
-                <div class="flow-step">
-                    <div class="step-number">3</div>
-                    <div class="step-content">
-                        <h3>Forms回答データの流し込み</h3>
-                        <p>各Formsから出力したCSVファイルを「メモ帳」で開き、全体のテキストを貼り付けます。列の紐付けはシステムが自動検知します。</p>
-                    </div>
-                </div>
-                <!-- Step 4 -->
-                <div class="flow-step">
-                    <div class="step-number">4</div>
-                    <div class="step-content">
-                        <h3>結合データ出力と配布設定</h3>
-                        <p>処理を実行し、サーバーインポート用データ（system_import.csv）と、Wordの差し込み印刷機能に最適化された配布通知用データ（print_merge.csv）を出力します。</p>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Security Section -->
-        <section id="security" class="section-container">
-            <div class="security-info-box">
-                <div class="security-icon">
-                    <span class="material-icons-outlined">lock_open</span>
-                </div>
-                <div class="security-text">
-                    <h2>ローカル実行ファイルの安全性について</h2>
-                    <p>
-                        当システムはHTML・CSS・JavaScriptのみで記述されたシングルファイルアプリケーションです。一般的なインストーラー形式（.exe）プログラムとは異なり、PCのシステムレジストリやローカルファイルを無断で変更・削除するリスクが一切ありません。Webブラウザという安全に隔離された「サンドボックス」環境下でのみ動作するため、安全に使用できます。
-                    </p>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <!-- Footer with CC License -->
-    <footer class="footer">
-        <div class="footer-container">
-            <p>システムおよびマニュアルに関するお問い合わせ:</p>
-            <p><strong>10期生 安部祥太朗</strong>（連絡先: <a href="mailto:shougayaki2008.icloud.com@gmail.com">shougayaki2008.icloud.com@gmail.com</a>）</p>
-            <p>GitHub: <a href="https://github.com/shougayaki-1/id-pin-generator" target="_blank" rel="noopener">shougayaki-1/id-pin-generator</a></p>
-            <div class="license-info">
-                本システムは <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.ja" target="_blank" rel="noopener">CC BY-NC 4.0（表示 - 非営利 4.0 国際）</a> ライセンスの下に提供されています。<br>
-                学校祭・教育目的などの非営利利用であれば、自由に改変・使用・再配布いただけます。<br>
-                ©2026 安部祥太朗 <a href="https://shoug.org" target="_blank">https://shoug.org</a>
-            </div>
-        </div>
-    </footer>
-
-    <script src="script.js"></script>
+<body class="portal">
+  <a class="skip" href="#main">使い方へ移動</a>
+  <header class="topbar">
+    <div class="bar shell">
+      <div class="brand">
+        <span class="mark"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6z M15 5v2m0 4v2m0 4v2"/></svg></span>
+        開成祭チケット発行システム
+      </div>
+      <nav class="tools" aria-label="導入ガイド">
+        <a href="#flow">使い方</a>
+        <a href="#faq">よくある質問</a>
+        <a class="button primary" href="app.html" download="kaiseisai_ticket_system.html" id="nav-dl-btn">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>ダウンロード
+        </a>
+      </nav>
+    </div>
+  </header>
+  <main class="shell" id="main">
+    <section class="hero">
+      <div>
+        <p class="eyebrow"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3.8 5v6c0 5.8 4.8 9.2 8.2 11 3.4-1.8 8.2-5.2 8.2-11V5z M8 12l2.6 2.6L16 9"/></svg>教員向け・オフライン対応</p>
+        <h1>開成祭のチケット発行を<br>このPCで。</h1>
+        <p class="lead">名簿とMicrosoft Formsの回答から、Web登録用とWord差し込み印刷用のCSVを作成します。保存したHTMLを開けば、ネット接続やインストールは不要です。</p>
+        <a class="button primary" href="app.html" download="kaiseisai_ticket_system.html" id="hero-dl-btn">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>アプリをダウンロード
+        </a>
+        <p class="small muted">HTMLファイル 1点・操作マニュアル付き</p>
+        <p id="download-status" role="status"></p>
+      </div>
+      <svg class="tickets" aria-hidden="true" viewBox="0 0 500 310" fill="none">
+        <defs>
+          <pattern id="dot" width="14" height="14" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="1.3" fill="#aec8e9"/>
+          </pattern>
+          <path id="shape" d="M16 0h296a16 16 0 0 1 16 16v46a16 16 0 0 0 0 32v46a16 16 0 0 1-16 16H16A16 16 0 0 1 0 140V94a16 16 0 0 0 0-32V16A16 16 0 0 1 16 0Z"/>
+          <g id="tear" stroke="currentColor">
+            <path d="M243 0v156" stroke-dasharray="5 5" stroke-width="1.5" opacity=".65"/>
+            <path d="M276 31v94m9-94v94m9-94v94" stroke-width="4"/>
+            <path d="M270 31v94m10-94v94m10-94v94m10-94v94" stroke-width="1.5"/>
+          </g>
+        </defs>
+        <rect width="190" height="164" x="295" y="20" fill="url(#dot)"/>
+        <rect width="170" height="108" x="12" y="182" fill="url(#dot)"/>
+        <g transform="translate(114 13) rotate(10 164 78)" color="#2b639f">
+          <use href="#shape" fill="#cce3ff" stroke="#97bee8" stroke-width="1.5"/>
+          <use href="#tear"/>
+          <text x="34" y="47" font-size="18" font-weight="600" fill="currentColor">開成祭　招待券</text>
+          <path d="M34 66h170m-170 34h70m-70 18h120" stroke="#84b1df" stroke-width="4"/>
+        </g>
+        <g transform="translate(44 108) rotate(-9 164 78)" color="#fff">
+          <use href="#shape" y="8" fill="#143e7020"/>
+          <use href="#shape" fill="#0c5cae"/>
+          <use href="#tear"/>
+          <text x="34" y="46" font-size="17" font-weight="600" fill="#e0efff">開成祭</text>
+          <text x="32" y="98" font-size="36" font-weight="700" letter-spacing="4" fill="white">入場券</text>
+          <path d="M34 123h168" stroke="#89bcfa" stroke-width="2"/>
+          <circle cx="199" cy="43" r="17" stroke="#b5d8ff" stroke-width="2"/>
+          <path d="m191 43 6 6 10-12" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+        </g>
+      </svg>
+    </section>
+    <section id="flow">
+      <h2>発券までの4ステップ</h2>
+      <ol class="flow panel">
+        <li><h3>データ準備</h3><p>名簿と回答を取り込みます。PINは新しく生成するか、用意済みの2列CSVをそのまま使えます。</p></li>
+        <li><h3>入力内容の検証</h3><p>件数と列の対応を確認します。重複したPINや氏名の違いがあれば元の入力を直します。</p></li>
+        <li><h3>発券前の最終確認</h3><p>保護者券、招待券、来場予定人数と必要なPINの数を照合し、除外の理由を確認します。</p></li>
+        <li><h3>発券・出力</h3><p>確定した登録用と印刷用のCSVを保存します。調整がある場合は一覧も保存します。</p></li>
+      </ol>
+    </section>
+    <section id="faq">
+      <h2>よくある質問</h2>
+      <div class="panel">
+        <details open>
+          <summary>保存したファイルはどうやって開きますか？</summary>
+          <p>ダウンロードした <code>kaiseisai_ticket_system.html</code> を学校指定の場所に移し、EdgeまたはChromeの通常ウィンドウで開きます。最初は「操作マニュアル」の練習用データでお試しください。</p>
+        </details>
+        <details>
+          <summary>名簿と回答のファイルを選べない場合は？</summary>
+          <p>学校のルールに従い、CSVをメモ帳で開きます。Ctrl＋A、Ctrl＋Cで全体をコピーし、該当する「貼り付け」欄にCtrl＋Vで入力してください。回答は保護者公開・一般公開の片方だけでも処理できます。</p>
+        </details>
+        <details>
+          <summary>データはどこに残りますか？</summary>
+          <p>名簿や回答はアプリから外部へ送信されません。入力と発券結果は画面を閉じると消えます。生成したID・PINと設定はブラウザに残ります。保存したCSV・JSONには個人情報や認証情報が含まれるので、学校指定の場所で管理してください。</p>
+        </details>
+        <details>
+          <summary>引き継ぎやアプリの更新で気を付けることは？</summary>
+          <p>端末やHTMLを替える前に「生成履歴とバックアップ」でJSONを保存し、保存先を確認します。新しい環境では履歴の件数を確認し、不足する場合は「JSONから復元」を使ってください。復元時は既存の履歴と設定を置き換えます。</p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="shell">
+      <p>お問い合わせにはアプリの「お問い合わせ」に表示される診断情報のみをお使いください。名簿・回答・CSV・JSON・画面写真は送らないでください。</p>
+      <p>10期生 安部祥太朗　<a href="mailto:shougayaki2008.icloud.com@gmail.com">shougayaki2008.icloud.com@gmail.com</a></p>
+      <p>© 2026 <a href="https://shoug.org">安部祥太朗</a>　<a href="https://creativecommons.org/licenses/by-nc/4.0/deed.ja">CC BY-NC 4.0（表示・非営利）</a>　<a href="https://github.com/shougayaki-1/id-pin-generator">GitHub</a></p>
+    </div>
+  </footer>
 </body>
 </html>

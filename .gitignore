@@ -4,3 +4,8 @@
 !.dev.vars.example
 .env*
 !.env.example
+
+node_modules/
+test-results/
+__pycache__/
+test/*.local.html

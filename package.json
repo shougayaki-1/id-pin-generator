@@ -7,7 +7,8 @@
     "check": "node scripts/build.mjs --check",
     "test": "node --test test/*.test.mjs",
     "test:browser": "node test/browser.mjs",
-    "test:all": "npm run check && npm test && npm run test:browser"
+    "test:all": "npm run check && npm test && npm run test:browser && npm run test:verify",
+    "test:verify": "python3 test/verify.py"
   },
   "devDependencies": {
     "axe-core": "4.12.1",

@@ -246,3 +246,43 @@ test('42 6学年900人・2列と1列で生成元の全2,700件を使用順で照
     blocked(w, 'shortage');
   }
 });
+test('レビュー 連結したCSV見出しをPINにせず、読めない追加設問も黙って捨てない', () => {
+  for (const pins of ['ID,PIN\n1001,P101\nID,PIN\n1002,P102', 'PIN\nP101\nPIN\nP102', 'ID,PIN\n1001,P101\nPIN,ID\n1002,P102']) {
+    blocked(prepare({ pins }), 'pin_header');
+  }
+  for (const role of ['招待者二', '来場者B']) {
+    const w = prepare({ invite: example.invite.replaceAll('招待者2', role) });
+    blocked(w, 'unassigned');
+    assert.deepEqual(w.plan.issues.map(e => e.field), ['extra5', 'extra6']);
+  }
+});
+test('レビュー 招待者の保護者氏名やフリガナは招待者氏名として採用しない', () => {
+  for (const field of ['招待者1の保護者氏名', '招待者1 氏名（フリガナ）', '招待者1氏名と電話番号']) {
+    const w = prepare({ invite: example.invite.replace('招待者1 氏名', field) });
+    blocked(w, 'unresolved');
+    assert.equal(w.sources.invite.fields.find(f => f.id === 'guest1').selected, -1);
+  }
+});
+
+test('レビュー 読込中の検証後に失敗しても保留中の判定を破棄', async () => {
+  const w = prepare();
+  let reject;
+  const file = { name: 'failed', arrayBuffer: () => new Promise((_, fail) => { reject = fail; }) };
+  const task = w.load('master', file);
+  assert.equal(w.validate().issues[0].code, 'loading');
+  reject(new Error());
+  await task;
+  assert.equal(w.plan, null);
+  assert.equal(w.validate().issues[0].code, 'file');
+  const duplicate = prepare({ pins: 'PIN\nX\nX\nX' });
+  assert.deepEqual(duplicate.plan.issues[0].lines, [2, 3, 4]);
+});
+test('レビュー フォーム内とフォーム間を別々に比較し、不正な時刻と混在区切りを保留', () => {
+  for (const key of ['parent', 'invite']) {
+    const extra = example[key].split('\n')[1].replace('甲', '乙');
+    const codes = prepare({ [key]: example[key] + '\n' + extra }).plan.issues.map(e => e.code);
+    assert.ok(codes.includes('name_within') && codes.includes('name_across'));
+  }
+  for (const invalid of ['2026/06/01 11:00日', '2026/06/01TT11:00', '2026年06/01 11:00']) assert.equal(timestamp(invalid), null);
+  blocked(prepare({ pins: 'PIN\n1001\tP101\n1002\tP102' }), 'mixed_separator');
+});

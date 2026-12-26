@@ -79,7 +79,8 @@ test('37,38 旧形式のJSONを検証し、全履歴・使用済み・設定を�
   const restored = parseHistory(backup);
   assert.deepEqual(await store.replace(restored), original);
   for (const change of [
-    x => x.usedIds.pop(), x => x.usedPins.reverse() && (x.usedPins[1] = 'none'),
+    x => x.usedIds.pop(), x => x.usedPins.reverse(), x => x.history[0].data.reverse(),
+    x => { const [a, b] = x.history[0].data; [a.pin, b.pin] = [b.pin, a.pin]; },
     x => x.history[0].count++, x => x.history[0].data.pop(),
     x => x.history[0].data[0].pin = x.history[0].data[1].pin,
     x => x.history[0].data = 'raw', x => x.settings.id.length = 1,

@@ -246,3 +246,5 @@ fieldset input:not([type]) { width: 140px; }
   .button-group { align-items: stretch; }
   .button-group > * { flex: 1 1 180px; }
 }
+.map-extra { padding: 12px; background: var(--soft); margin-bottom: 10px; }
+.map-extra label { margin-top: 6px; }

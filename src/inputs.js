@@ -35,8 +35,8 @@ export function studentKey(value) {
 // Validate calendar fields before comparison. Unzoned Forms times use JST.
 // Never rely on the browser locale, Date.parse rollover or the input row order.
 export function timestamp(value) {
-  const raw = ascii(value).replace(/年|月/g, '/').replace(/日/, '');
-  const m = raw.match(/^(\d{4})([/-])(\d{1,2})\2(\d{1,2})[T\s]+(午前|午後)?\s*(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:?\d{2})?$/);
+  const raw = ascii(value).replace(/^(\d{4})年(\d{1,2})月(\d{1,2})日/, '$1/$2/$3');
+  const m = raw.match(/^(\d{4})([/-])(\d{1,2})\2(\d{1,2})(?:T|\s+)(午前|午後)?\s*(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:?\d{2})?$/);
   if (!m) return null;
   const y = Number(m[1]), month = Number(m[3]), day = Number(m[4]);
   let h = Number(m[6]);
@@ -79,15 +79,18 @@ function matchField(headers, id, label, test, required = true, slot = 0) {
 }
 
 export function guestFields(headers, slot) {
-  const matches = h => /招待者|招待客/.test(h) && headerSlot(h) === slot;
-  const person = h => /氏名|名前|おなまえ/.test(h);
-  const relation = h => /続柄|関係/.test(h);
+  const suffix = h => {
+    if (headerSlot(h) !== slot) return '';
+    // Use an allow-list: "招待者1の保護者氏名" or a phonetic column isn't the guest.
+    const match = h.match(/^(?:(?:招待者|招待客)(?:第)?\d+(?:人目)?|\d+人目(?:の)?(?:招待者|招待客))(?:の)?(.+)$/);
+    return match?.[1] ?? '';
+  };
   return [
     matchField(headers, 'guest' + slot, `招待者${slot} 氏名`,
-      h => matches(h) && person(h) && !relation(h), true, slot),
+      h => /^(?:氏名|名前|お名前)(?:漢字)?$/.test(suffix(h)), true, slot),
     matchField(headers, 'relation' + slot, `招待者${slot} 続柄`,
-      h => matches(h) && relation(h) && !person(h),
-      headers.some(h => headerSlot(h) === slot && relation(h)), slot)
+      h => /^(?:生徒との|本人との)?(?:続柄|関係)$/.test(suffix(h)),
+      headers.some(h => headerSlot(h) === slot && /続柄|関係/.test(h)), slot)
   ];
 }
 
@@ -109,6 +112,20 @@ function mapForm(key, original) {
   return fields;
 }
 
+// Unrecognised questions must not silently disappear when other slots match.
+// Exempt only standard Forms metadata. Other populated columns need a decision.
+export function unassigned(source) {
+  if (!source.ignored) return [];
+  const mapped = new Set(source.fields.map(field => field.selected));
+  const columns = [];
+  source.header.cells.forEach((name, column) => {
+    if (mapped.has(column) || /^(id|開始時刻|開始日時|メール|メールアドレス|電子メール|名前|最終変更時刻|starttime|email|lastmodifiedtime)$/.test(normalizeHeader(name))) return;
+    const row = source.records.find(r => r.cells[column].trim());
+    if (row) columns.push({ column, name, example: row.cells[column] });
+  });
+  return columns;
+}
+
 export function mappingErrors(source) {
   const errors = [];
   const selected = new Map();
@@ -123,6 +140,10 @@ export function mappingErrors(source) {
     } else if (selected.has(col)) {
       errors.push(new InputError('reused', `${col + 1}列目を「${selected.get(col)}」と「${label}」に使っています。別々の列を選んでください。`, header.line, id));
     } else selected.set(col, label);
+  }
+  for (const { column, name } of unassigned(source)) {
+    if (source.ignored.has(column)) continue;
+    errors.push(new InputError('unassigned', `${column + 1}列目「${name}」に値があります。回答欄を割り当てるか、招待者の情報でないことを確認してください。`, header.line, 'extra' + column));
   }
   return errors;
 }
@@ -145,6 +166,7 @@ export function parseSource(key, text) {
     Object.assign(result, { header, records });
     if (key === 'master') checkMaster(header);
     else result.fields = mapForm(key, header.cells);
+    if (key === 'invite') result.ignored = new Set();
     if (!records.length) throw new InputError('empty', '見出しのみです。データを加えるか、使わないフォームを消去してください。', header.line);
   } catch (e) {
     if (!(e instanceof InputError)) throw e;

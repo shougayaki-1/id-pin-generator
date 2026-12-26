@@ -393,6 +393,8 @@ fieldset input:not([type]) { width: 140px; }
   .button-group { align-items: stretch; }
   .button-group > * { flex: 1 1 180px; }
 }
+.map-extra { padding: 12px; background: var(--soft); margin-bottom: 10px; }
+.map-extra label { margin-top: 6px; }
   </style>
 </head>
 <body>
@@ -507,7 +509,7 @@ fieldset input:not([type]) { width: 140px; }
     <summary>2　入力内容の検証と修正</summary>
     <p>「未入力」はデータなし、「取込済み」は文字を読み取った段階です。「要確認」の内容を直して再検証します。「検証済み」でも、列の意味が合っているか、各見出しを開いて値の例を確認します。見出しと空行は件数に入りません。</p>
     <ul>
-      <li>「列を選ぶ」で該当箇所に移動します。生徒氏名と招待者氏名が別の列か確認します。「手動」の列を元に戻すときだけ「自動判定に戻す」を押します。設問が足りない場合は「回答欄を追加」で指定します。</li>
+      <li>「列を選ぶ」で該当箇所に移動します。生徒氏名と招待者氏名が別の列か確認します。「手動」の列を元に戻すときだけ「自動判定に戻す」を押します。設問が足りない場合は「回答欄を追加」で指定します。未割り当ての列を確認し、招待者の情報と無関係なものだけ「使用しない」にチェックします。</li>
       <li>「入力を直す」で元の欄へ戻ります。行番号は元データの先頭を1として数えます。ファイルから入れた場合は元のCSVを直して再選択してください。上書きする前に元のファイルを残してください。</li>
       <li>同じ番号の氏名違い、名簿番号や生徒IDの重複、同じPINが複数ある場合は確定できません。PINは各券に1つ、余りも含め重複しないように用意します。</li>
       <li>同一生徒の再回答は各公開日について完了時刻が最新のものを採用します。時刻に誤りがある場合や同時刻で内容が違う場合は、元の回答を確認してから直します。</li>
@@ -656,6 +658,8 @@ function readCSV(input) {
       }
       value = '';
       closed = false;
+    } else if (c === '\t') {
+      throw new InputError('mixed_separator', `${cells.length + 1}列目にタブがあります。区切りを揃えるか値を引用符で囲んでください。`, start);
     } else if (closed) {
       if (c.trim()) invalid();
     } else if (c === '"') {
@@ -697,25 +701,34 @@ function pinList(rows) {
   if (columns.length > 1) {
     throw new InputError('pin_column', `${columns.map(i => i + 1).join('・')}列目がPINです。見出しを1つにしてください。`, first.line);
   }
+  if (first.cells.length === 1 && first.cells[0].trim().normalize('NFKC').toUpperCase() === 'ID') {
+    throw new InputError('pin_column', '1列目がIDです。生成したID・PINの2列か、PINだけの一覧を入力してください。', first.line);
+  }
   if (!columns.length && first.cells.length > 1) {
     throw new InputError('pin_column', `1〜${first.cells.length}列目にPINの見出しがありません。該当列の先頭に「PIN」と入力してください。`, first.line);
   }
   const column = columns[0] ?? 0;
   const records = rows.slice(columns.length);
   if (!records.length) throw new InputError('empty', '見出しの下にPINのデータを追加してください。', first.line);
+  const errors = [];
   const positions = new Map();
   const pins = records.map(({ cells, line }) => {
     const pin = cells[column].trim();
+    const marker = pin.normalize('NFKC').toUpperCase();
+    if (marker === 'PIN' || (marker === 'ID' && cells.some(c => c.trim().normalize('NFKC').toUpperCase() === 'PIN'))) {
+      errors.push(new InputError('pin_header', `${column + 1}列目に見出しがあります。リストの途中にある見出しを除き、全行の列順を揃えてください。`, line));
+    }
     if (!positions.has(pin)) positions.set(pin, []);
     positions.get(pin).push(line);
     return pin;
   });
-  const errors = [];
   for (const [pin, lines] of positions) {
     if (!pin || lines.length > 1) {
       const detail = pin ? 'が重複しています。各行を別のPINに直してください。' : 'が空欄です。PINを補ってください。';
-      errors.push(new InputError(pin ? 'duplicate_pin' : 'missing_pin',
-        `${column + 1}列目のPIN（${lines.join('・')}行目）${detail}`, lines[0]));
+      const error = new InputError(pin ? 'duplicate_pin' : 'missing_pin',
+        `${column + 1}列目のPIN（${lines.join('・')}行目）${detail}`, lines[0]);
+      error.lines = lines;
+      errors.push(error);
     }
   }
   return { column, records, pins, errors };
@@ -951,6 +964,7 @@ class Workspace {
       if (!this.sources[key]) this.sources[key] = { records: [], errors: [{ code: 'empty', message: '空のファイルです。内容のあるファイルを選ぶか、この入力を消去してください。' }] };
     } catch (error) {
       if (this.sources[key] !== pending) return false;
+      this.invalidate();
       this.sources[key] = { records: [], errors: [{
         code: 'file', message: error.code === 'encoding' ? error.message : '読み込めません。ファイルを選び直すか、テキストを貼り付けてください。'
       }] };
@@ -966,6 +980,7 @@ class Workspace {
   remap(key, field, column) {
     this.invalidate();
     const entry = this.sources[key].fields.find(item => item.id === field);
+    this.sources[key].ignored?.delete(column);
     entry.selected = column;
     entry.manual = true;
     return this.validate();
@@ -973,6 +988,7 @@ class Workspace {
 
   resetMapping(key) {
     this.invalidate();
+    this.sources[key].ignored?.clear();
     for (const field of this.sources[key].fields) {
       field.manual = false;
       field.selected = field.auto;
@@ -1048,8 +1064,8 @@ function studentKey(value) {
 // Validate calendar fields before comparison. Unzoned Forms times use JST.
 // Never rely on the browser locale, Date.parse rollover or the input row order.
 function timestamp(value) {
-  const raw = ascii(value).replace(/年|月/g, '/').replace(/日/, '');
-  const m = raw.match(/^(\d{4})([/-])(\d{1,2})\2(\d{1,2})[T\s]+(午前|午後)?\s*(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:?\d{2})?$/);
+  const raw = ascii(value).replace(/^(\d{4})年(\d{1,2})月(\d{1,2})日/, '$1/$2/$3');
+  const m = raw.match(/^(\d{4})([/-])(\d{1,2})\2(\d{1,2})(?:T|\s+)(午前|午後)?\s*(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:?\d{2})?$/);
   if (!m) return null;
   const y = Number(m[1]), month = Number(m[3]), day = Number(m[4]);
   let h = Number(m[6]);
@@ -1092,15 +1108,18 @@ function matchField(headers, id, label, test, required = true, slot = 0) {
 }
 
 function guestFields(headers, slot) {
-  const matches = h => /招待者|招待客/.test(h) && headerSlot(h) === slot;
-  const person = h => /氏名|名前|おなまえ/.test(h);
-  const relation = h => /続柄|関係/.test(h);
+  const suffix = h => {
+    if (headerSlot(h) !== slot) return '';
+    // Use an allow-list: "招待者1の保護者氏名" or a phonetic column isn't the guest.
+    const match = h.match(/^(?:(?:招待者|招待客)(?:第)?\d+(?:人目)?|\d+人目(?:の)?(?:招待者|招待客))(?:の)?(.+)$/);
+    return match?.[1] ?? '';
+  };
   return [
     matchField(headers, 'guest' + slot, `招待者${slot} 氏名`,
-      h => matches(h) && person(h) && !relation(h), true, slot),
+      h => /^(?:氏名|名前|お名前)(?:漢字)?$/.test(suffix(h)), true, slot),
     matchField(headers, 'relation' + slot, `招待者${slot} 続柄`,
-      h => matches(h) && relation(h) && !person(h),
-      headers.some(h => headerSlot(h) === slot && relation(h)), slot)
+      h => /^(?:生徒との|本人との)?(?:続柄|関係)$/.test(suffix(h)),
+      headers.some(h => headerSlot(h) === slot && /続柄|関係/.test(h)), slot)
   ];
 }
 
@@ -1122,6 +1141,20 @@ function mapForm(key, original) {
   return fields;
 }
 
+// Unrecognised questions must not silently disappear when other slots match.
+// Exempt only standard Forms metadata. Other populated columns need a decision.
+function unassigned(source) {
+  if (!source.ignored) return [];
+  const mapped = new Set(source.fields.map(field => field.selected));
+  const columns = [];
+  source.header.cells.forEach((name, column) => {
+    if (mapped.has(column) || /^(id|開始時刻|開始日時|メール|メールアドレス|電子メール|名前|最終変更時刻|starttime|email|lastmodifiedtime)$/.test(normalizeHeader(name))) return;
+    const row = source.records.find(r => r.cells[column].trim());
+    if (row) columns.push({ column, name, example: row.cells[column] });
+  });
+  return columns;
+}
+
 function mappingErrors(source) {
   const errors = [];
   const selected = new Map();
@@ -1136,6 +1169,10 @@ function mappingErrors(source) {
     } else if (selected.has(col)) {
       errors.push(new InputError('reused', `${col + 1}列目を「${selected.get(col)}」と「${label}」に使っています。別々の列を選んでください。`, header.line, id));
     } else selected.set(col, label);
+  }
+  for (const { column, name } of unassigned(source)) {
+    if (source.ignored.has(column)) continue;
+    errors.push(new InputError('unassigned', `${column + 1}列目「${name}」に値があります。回答欄を割り当てるか、招待者の情報でないことを確認してください。`, header.line, 'extra' + column));
   }
   return errors;
 }
@@ -1158,6 +1195,7 @@ function parseSource(key, text) {
     Object.assign(result, { header, records });
     if (key === 'master') checkMaster(header);
     else result.fields = mapForm(key, header.cells);
+    if (key === 'invite') result.ignored = new Set();
     if (!records.length) throw new InputError('empty', '見出しのみです。データを加えるか、使わないフォームを消去してください。', header.line);
   } catch (e) {
     if (!(e instanceof InputError)) throw e;
@@ -1194,12 +1232,12 @@ function readMaster(records, report) {
     if (master.has(key)) {
       const first = master.get(key);
       report('master', 'duplicate_number',
-        `年組番号が重複しています。${first.line}行目「${first.raw}」と${line}行目「${raw}」はどちらも${key}です。名簿を1人1行に直してください。`, line);
+        `年組番号が重複しています。${first.line}行目「${first.raw}」と${line}行目「${raw}」はどちらも${key}です。名簿を1人1行に直してください。`, line, '', [first.line, line]);
     } else master.set(key, { key, id, quota, raw, line });
     if (id && ids.has(id) && ids.get(id).key !== key) {
       const first = ids.get(id);
       report('master', 'duplicate_id',
-        `生徒IDが重複しています。${first.line}行目「${first.raw}」→${first.key}と${line}行目「${raw}」→${key}に異なるIDを割り当ててください。`, line);
+        `生徒IDが重複しています。${first.line}行目「${first.raw}」→${first.key}と${line}行目「${raw}」→${key}に異なるIDを割り当ててください。`, line, '', [first.line, line]);
     } else if (id) ids.set(id, { line, raw, key });
   }
   return master;
@@ -1219,12 +1257,18 @@ function readAnswers(source, form, report, identities) {
     if (time === null) report(source, 'time', '完了時刻が無効です。年月日と時刻を確認してください（例 2026/06/01 13:05:00）。', line, 'time');
     if (key && name.trim()) {
       // Identity checks precede removal of older submissions.
-      const prior = identities.get(key);
-      if (prior && prior.name !== name) {
-        const same = prior.source === source;
-        report(source, same ? 'name_within' : 'name_across',
-          `${same ? '同じフォーム内' : 'フォーム間'}で氏名が異なります。${sourceLabels[prior.source]}${prior.line}行目「${prior.raw}・${prior.name}」と、この回答「${raw}・${name}」は同じ番号${key}です。元の回答と照合してください。`, line, 'student');
-      } else if (!prior) identities.set(key, { name, line, source, raw });
+      if (!identities.has(key)) identities.set(key, { parent: new Map(), invite: new Map() });
+      const groups = identities.get(key);
+      const same = groups[source];
+      const other = groups[source === 'parent' ? 'invite' : 'parent'];
+      const describe = prior => `${sourceLabels[prior.source]}${prior.line}行目「${prior.raw}・${prior.name}」と、この回答「${raw}・${name}」は同じ番号${key}です。元の回答と照合してください。`;
+      if (same.size && !same.has(name)) {
+        const prior = same.values().next().value;
+        report(source, 'name_within', '同じフォーム内で氏名が異なります。' + describe(prior), line, 'student', [prior.line, line]);
+      }
+      const prior = [...other.values()].find(item => item.name !== name);
+      if (prior) report(source, 'name_across', 'フォーム間で氏名が異なります。' + describe(prior), line, 'student');
+      if (!same.has(name)) same.set(name, { name, line, source, raw });
     }
     const answer = { line, name, time, guests: [] };
     if (source === 'parent') {
@@ -1242,7 +1286,7 @@ function readAnswers(source, form, report, identities) {
     const value = JSON.stringify([name, answer.count, answer.guests]);
     const sameTime = seenAt.get(identity);
     if (sameTime && sameTime.value !== value) {
-      report(source, 'tie', `${key}の${sameTime.line}行目と${line}行目で完了時刻が同じですが内容が異なります。採用する回答を確認し、片方に絞ってください。`, line, 'time');
+      report(source, 'tie', `${key}の${sameTime.line}行目と${line}行目で完了時刻が同じですが内容が異なります。採用する回答を確認し、片方に絞ってください。`, line, 'time', [sameTime.line, line]);
     } else seenAt.set(identity, { line, value });
     if (!latest.has(key) || latest.get(key).time < time) latest.set(key, answer);
   }
@@ -1301,7 +1345,8 @@ function buildPlan(master, parents, invitations, limits, pins, slots, report) {
 
 function inspect(sources, limits) {
   const issues = [], masterRows = [], identities = new Map();
-  const report = (source, code, message, line = 0, field = '') => issues.push({ source, code, message, line, field });
+  const report = (source, code, message, line = 0, field = '', lines = [line]) =>
+    issues.push({ source, code, message, line, field, lines });
   const answers = { parent: new Map(), invite: new Map() };
   const superseded = { parent: 0, invite: 0 };
   let master = new Map();
@@ -1314,7 +1359,7 @@ function inspect(sources, limits) {
     }
     if (s.pending) { report(key, 'loading', '読込中です。完了後に検証してください。'); continue; }
     const errors = s.errors.length || !s.fields.length ? s.errors : mappingErrors(s);
-    for (const e of errors) report(key, e.code, e.message, e.line, e.field);
+    for (const e of errors) report(key, e.code, e.message, e.line, e.field, e.lines);
     if (errors.length || key === 'pins') continue;
     if (key === 'master') {
       master = readMaster(s.records, report);
@@ -1626,8 +1671,12 @@ function parseHistory(text) {
     // Old metadata-only batches can still reserve their codes, never re-export them.
     if (b.data !== undefined) {
       checkArchive(Array.isArray(b.data) && b.count === b.data.length);
-      batch.data = b.data.map(row => {
-        checkArchive(row && ids.delete(row.id) && pins.delete(row.pin));
+      const offset = usedIds.length - total;
+      batch.data = b.data.map((row, i) => {
+        // Both the legacy and current generator append the used lists in
+        // chronological order and prepend each batch to history.
+        checkArchive(row && usedIds[offset + i] === row.id && usedPins[offset + i] === row.pin);
+        checkArchive(ids.delete(row.id) && pins.delete(row.pin));
         return { id: row.id, pin: row.pin };
       });
     }
@@ -1767,20 +1816,32 @@ function createLibrary(work, useBatch, refresh) {
     }
   }
   function reload() {
+    const before = store?.data;
     try {
       store = new HistoryStore(window.localStorage, navigator.locks);
       store.reload();
       fault = null;
       display.textContent = store.writable ? '' : 'このブラウザでは履歴の同時更新を防げないため、読取のみです。EdgeまたはChromeでお試しください。';
     } catch (e) { report(e); }
+    if (!before) return;
+    const after = store?.data;
+    const batches = new Map(after?.history.map(b => [b.batchId, b]) ?? []);
+    const unchanged = new Set();
+    for (const record of before.history) {
+      const next = batches.get(record.batchId);
+      if (next && record.data && JSON.stringify(record.data) === JSON.stringify(next.data)) unchanged.add(record.batchId);
+    }
+    if (latest && !unchanged.has(latest)) latest = null;
+    for (const key of requested) if (!unchanged.has(key)) requested.delete(key);
+    if (work.sources.pins?.fromBatch && !unchanged.has(work.sources.pins.fromBatch)) discardReferences();
   }
   reload();
   window.addEventListener('storage', event => {
     if (event.key !== storageKey && event.key !== null) return;
     try { store?.current(); }
     catch {
-      discardReferences();
-      report(new HistoryError('conflict', '別の画面で履歴が更新されました。「生成履歴とバックアップ」から再読込してください。'));
+      reload();
+      if (!fault) display.textContent = '別の画面から更新された履歴を再読込しました。件数を確認してください。';
       if (byId('dialog').open && byId('library')) openHistory();
     }
   });
@@ -1889,7 +1950,7 @@ function createLibrary(work, useBatch, refresh) {
   function openHistory() {
     const root = el('div', { id: 'library', class: 'stack' });
     const message = el('div', { role: 'status' });
-    const retry = button('履歴を再読込', () => { discardReferences(); reload(); openHistory(); }, '', 'history', 'reload-history');
+    const retry = button('履歴を再読込', () => { reload(); openHistory(); }, '', 'history', 'reload-history');
     if (fault || !store?.data) {
       root.append(note('bad', fault?.message ?? '保存領域を利用できません。'), retry,
         el('p', {}, '壊れた履歴は上書きしません。元のファイルを残したまま、別の通常ブラウザで開いて有効なバックアップを復元してください。既存CSVでの発券は続けられます。'));
@@ -2038,7 +2099,7 @@ function screens(work, navigate, fix) {
     const list = el('div', { class: 'problem-list' });
     const more = el('details', {}, el('summary', {}, `残り${format(Math.max(plan.issues.length - 5, 0))}件を表示`));
     plan.issues.forEach(({ code, source, message, line, field }, i) => {
-      const mapping = code === 'unresolved' || code === 'reused';
+      const mapping = ['unresolved', 'reused', 'unassigned'].includes(code);
       const title = (sourceLabels[source] ?? '発券の設定') + (line ? ' ' + line + '行目' : '');
       const jump = () => mapping ? navigate(2, mappingId(source, field)) : fix(source, line, field);
       (i < 5 ? list : more).append(el('div', { class: 'problem-row' },
@@ -2081,18 +2142,34 @@ function screens(work, navigate, fix) {
         badge(label, error ? 'bad' : field.manual ? 'info' : '')));
     }
     if (key === 'invite') {
+      for (const { column, name, example } of unassigned(data)) {
+        const id = mappingId(key, 'extra' + column);
+        const checkbox = el('input', { type: 'checkbox', id, checked: data.ignored.has(column) });
+        checkbox.onchange = () => {
+          if (checkbox.checked) data.ignored.add(column);
+          else data.ignored.delete(column);
+          work.validate();
+          navigate(2, id);
+        };
+        group.append(el('div', { class: 'map-extra' },
+          el('p', {}, `割り当てのない列　${column + 1}列目「${name}」（例　${example}）`),
+          el('label', { class: 'check' }, checkbox, `${column + 1}列目は招待者情報に当たらないため使用しない`)));
+      }
       const slots = data.fields.filter(f => f.id.startsWith('guest')).map(f => f.slot);
-      const nextSlot = Math.max(...slots) + 1;
+      let nextSlot = 1;
+      while (slots.includes(nextSlot)) nextSlot++;
       const added = data.fields.filter(f => f.added);
       group.append(el('div', { class: 'row' },
         el('span', { class: 'small muted' }, `回答欄 ${slots.length}組 ／ 発行上限 ${work.limits.guests}人。未認識の設問は手動で追加できます。`),
         nextSlot <= 20 ? button('回答欄を追加', () => {
-          data.fields.push(...guestFields([], nextSlot).map(f => ({ ...f, added: true })));
+          data.fields.push(...guestFields([], nextSlot).map(f => ({ ...f, added: added.length + 1 })));
+          data.fields.sort((a, b) => a.slot - b.slot);
           work.validate();
           navigate(2, mappingId(key, 'guest' + nextSlot));
         }, 'link', 'plus', 'add-slot') : null,
         added.length ? button('追加した最後の欄を外す', () => {
-          data.fields.splice(-2);
+          const last = Math.max(...added.map(f => f.added));
+          data.fields = data.fields.filter(f => f.added !== last);
           work.validate();
           navigate(2, 'add-slot');
         }, 'link', 'remove') : null));
@@ -2103,13 +2180,15 @@ function screens(work, navigate, fix) {
   function details(key, data, expanded) {
     const count = data?.records.length ?? 0;
     const errors = work.plan.issues.filter(e => e.source === key);
-    const held = new Set(errors.filter(e => e.line > 0).map(e => e.line)).size;
+    const affected = new Set(errors.flatMap(e => e.lines));
+    const held = affected.has(0) || affected.has(data?.header?.line)
+      ? count : data?.records.filter(record => affected.has(record.line)).length ?? 0;
     const earlier = work.plan.superseded[key] ?? 0;
     const status = errors.length ? badge('要確認', 'bad') : data ? badge('検証済み', 'good') : badge('未入力');
-    const text = data ? `${format(count)}件` : '今回は使用しません';
+    const text = data ? `${format(count)}件` : errors.length ? '入力が必要です' : '今回は使用しません';
     const summary = el('summary', {}, el('span', { class: 'source-heading' }, sourceLabels[key], status),
       el('span', { class: 'muted summary-meta' }, text,
-        errors.length ? `　保留 ${format(held || count)}行相当・確認 ${format(errors.length)}件` : '',
+        errors.length ? `　保留 ${format(held)}件・確認 ${format(errors.length)}件` : '',
         earlier ? `　旧回答等 ${format(earlier)}件を除外` : ''));
     const box = el('details', { class: 'review-block', id: 'group-' + key, open: expanded }, summary);
     const body = el('div', { class: 'review-body' });

@@ -66,20 +66,32 @@ export function createLibrary(work, useBatch, refresh) {
     }
   }
   function reload() {
+    const before = store?.data;
     try {
       store = new HistoryStore(window.localStorage, navigator.locks);
       store.reload();
       fault = null;
       display.textContent = store.writable ? '' : 'このブラウザでは履歴の同時更新を防げないため、読取のみです。EdgeまたはChromeでお試しください。';
     } catch (e) { report(e); }
+    if (!before) return;
+    const after = store?.data;
+    const batches = new Map(after?.history.map(b => [b.batchId, b]) ?? []);
+    const unchanged = new Set();
+    for (const record of before.history) {
+      const next = batches.get(record.batchId);
+      if (next && record.data && JSON.stringify(record.data) === JSON.stringify(next.data)) unchanged.add(record.batchId);
+    }
+    if (latest && !unchanged.has(latest)) latest = null;
+    for (const key of requested) if (!unchanged.has(key)) requested.delete(key);
+    if (work.sources.pins?.fromBatch && !unchanged.has(work.sources.pins.fromBatch)) discardReferences();
   }
   reload();
   window.addEventListener('storage', event => {
     if (event.key !== storageKey && event.key !== null) return;
     try { store?.current(); }
     catch {
-      discardReferences();
-      report(new HistoryError('conflict', '別の画面で履歴が更新されました。「生成履歴とバックアップ」から再読込してください。'));
+      reload();
+      if (!fault) display.textContent = '別の画面から更新された履歴を再読込しました。件数を確認してください。';
       if (byId('dialog').open && byId('library')) openHistory();
     }
   });
@@ -188,7 +200,7 @@ export function createLibrary(work, useBatch, refresh) {
   function openHistory() {
     const root = el('div', { id: 'library', class: 'stack' });
     const message = el('div', { role: 'status' });
-    const retry = button('履歴を再読込', () => { discardReferences(); reload(); openHistory(); }, '', 'history', 'reload-history');
+    const retry = button('履歴を再読込', () => { reload(); openHistory(); }, '', 'history', 'reload-history');
     if (fault || !store?.data) {
       root.append(note('bad', fault?.message ?? '保存領域を利用できません。'), retry,
         el('p', {}, '壊れた履歴は上書きしません。元のファイルを残したまま、別の通常ブラウザで開いて有効なバックアップを復元してください。既存CSVでの発券は続けられます。'));

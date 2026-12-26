@@ -10,7 +10,7 @@ test('01 生成CSVのPIN列だけを列順に関係なく採用', () => {
   const reversed = parse('\uFEFF  PIN , ID \r\n 0001 ,A\r\n  002,B\r\n');
   assert.equal(reversed.column, 0);
   assert.deepEqual(reversed.pins, ['0001', '002']);
-  for (const text of ['ID,コード\nA,1', 'PIN,ID,PIN\n1,A,2', 'ID,PIN\nA']) {
+  for (const text of ['ID\n1001\n1002', 'ID,コード\nA,1', 'PIN,ID,PIN\n1,A,2', 'ID,PIN\nA']) {
     assert.throws(() => parse(text), e => e.line > 0 && e.message.includes('列'));
   }
 });

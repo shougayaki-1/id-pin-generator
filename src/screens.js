@@ -1,6 +1,6 @@
 import { byId, el, icon, button, badge, note, format, saveFile } from './view.js';
 import { sourceLabels } from './workspace.js';
-import { mappedExample, guestFields, displayValue } from './inputs.js';
+import { mappedExample, guestFields, displayValue, unassigned } from './inputs.js';
 import { fileTypes, reasons } from './issuance.js';
 
 const mappingId = (key, id) => 'map-' + key + '-' + id;
@@ -84,7 +84,7 @@ export function screens(work, navigate, fix) {
     const list = el('div', { class: 'problem-list' });
     const more = el('details', {}, el('summary', {}, `残り${format(Math.max(plan.issues.length - 5, 0))}件を表示`));
     plan.issues.forEach(({ code, source, message, line, field }, i) => {
-      const mapping = code === 'unresolved' || code === 'reused';
+      const mapping = ['unresolved', 'reused', 'unassigned'].includes(code);
       const title = (sourceLabels[source] ?? '発券の設定') + (line ? ' ' + line + '行目' : '');
       const jump = () => mapping ? navigate(2, mappingId(source, field)) : fix(source, line, field);
       (i < 5 ? list : more).append(el('div', { class: 'problem-row' },
@@ -127,18 +127,34 @@ export function screens(work, navigate, fix) {
         badge(label, error ? 'bad' : field.manual ? 'info' : '')));
     }
     if (key === 'invite') {
+      for (const { column, name, example } of unassigned(data)) {
+        const id = mappingId(key, 'extra' + column);
+        const checkbox = el('input', { type: 'checkbox', id, checked: data.ignored.has(column) });
+        checkbox.onchange = () => {
+          if (checkbox.checked) data.ignored.add(column);
+          else data.ignored.delete(column);
+          work.validate();
+          navigate(2, id);
+        };
+        group.append(el('div', { class: 'map-extra' },
+          el('p', {}, `割り当てのない列　${column + 1}列目「${name}」（例　${example}）`),
+          el('label', { class: 'check' }, checkbox, `${column + 1}列目は招待者情報に当たらないため使用しない`)));
+      }
       const slots = data.fields.filter(f => f.id.startsWith('guest')).map(f => f.slot);
-      const nextSlot = Math.max(...slots) + 1;
+      let nextSlot = 1;
+      while (slots.includes(nextSlot)) nextSlot++;
       const added = data.fields.filter(f => f.added);
       group.append(el('div', { class: 'row' },
         el('span', { class: 'small muted' }, `回答欄 ${slots.length}組 ／ 発行上限 ${work.limits.guests}人。未認識の設問は手動で追加できます。`),
         nextSlot <= 20 ? button('回答欄を追加', () => {
-          data.fields.push(...guestFields([], nextSlot).map(f => ({ ...f, added: true })));
+          data.fields.push(...guestFields([], nextSlot).map(f => ({ ...f, added: added.length + 1 })));
+          data.fields.sort((a, b) => a.slot - b.slot);
           work.validate();
           navigate(2, mappingId(key, 'guest' + nextSlot));
         }, 'link', 'plus', 'add-slot') : null,
         added.length ? button('追加した最後の欄を外す', () => {
-          data.fields.splice(-2);
+          const last = Math.max(...added.map(f => f.added));
+          data.fields = data.fields.filter(f => f.added !== last);
           work.validate();
           navigate(2, 'add-slot');
         }, 'link', 'remove') : null));
@@ -149,13 +165,15 @@ export function screens(work, navigate, fix) {
   function details(key, data, expanded) {
     const count = data?.records.length ?? 0;
     const errors = work.plan.issues.filter(e => e.source === key);
-    const held = new Set(errors.filter(e => e.line > 0).map(e => e.line)).size;
+    const affected = new Set(errors.flatMap(e => e.lines));
+    const held = affected.has(0) || affected.has(data?.header?.line)
+      ? count : data?.records.filter(record => affected.has(record.line)).length ?? 0;
     const earlier = work.plan.superseded[key] ?? 0;
     const status = errors.length ? badge('要確認', 'bad') : data ? badge('検証済み', 'good') : badge('未入力');
-    const text = data ? `${format(count)}件` : '今回は使用しません';
+    const text = data ? `${format(count)}件` : errors.length ? '入力が必要です' : '今回は使用しません';
     const summary = el('summary', {}, el('span', { class: 'source-heading' }, sourceLabels[key], status),
       el('span', { class: 'muted summary-meta' }, text,
-        errors.length ? `　保留 ${format(held || count)}行相当・確認 ${format(errors.length)}件` : '',
+        errors.length ? `　保留 ${format(held)}件・確認 ${format(errors.length)}件` : '',
         earlier ? `　旧回答等 ${format(earlier)}件を除外` : ''));
     const box = el('details', { class: 'review-block', id: 'group-' + key, open: expanded }, summary);
     const body = el('div', { class: 'review-body' });

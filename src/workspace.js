@@ -51,6 +51,7 @@ export class Workspace {
       if (!this.sources[key]) this.sources[key] = { records: [], errors: [{ code: 'empty', message: '空のファイルです。内容のあるファイルを選ぶか、この入力を消去してください。' }] };
     } catch (error) {
       if (this.sources[key] !== pending) return false;
+      this.invalidate();
       this.sources[key] = { records: [], errors: [{
         code: 'file', message: error.code === 'encoding' ? error.message : '読み込めません。ファイルを選び直すか、テキストを貼り付けてください。'
       }] };
@@ -66,6 +67,7 @@ export class Workspace {
   remap(key, field, column) {
     this.invalidate();
     const entry = this.sources[key].fields.find(item => item.id === field);
+    this.sources[key].ignored?.delete(column);
     entry.selected = column;
     entry.manual = true;
     return this.validate();
@@ -73,6 +75,7 @@ export class Workspace {
 
   resetMapping(key) {
     this.invalidate();
+    this.sources[key].ignored?.clear();
     for (const field of this.sources[key].fields) {
       field.manual = false;
       field.selected = field.auto;

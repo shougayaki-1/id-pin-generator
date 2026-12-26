@@ -57,8 +57,12 @@ export function parseHistory(text) {
     // Old metadata-only batches can still reserve their codes, never re-export them.
     if (b.data !== undefined) {
       checkArchive(Array.isArray(b.data) && b.count === b.data.length);
-      batch.data = b.data.map(row => {
-        checkArchive(row && ids.delete(row.id) && pins.delete(row.pin));
+      const offset = usedIds.length - total;
+      batch.data = b.data.map((row, i) => {
+        // Both the legacy and current generator append the used lists in
+        // chronological order and prepend each batch to history.
+        checkArchive(row && usedIds[offset + i] === row.id && usedPins[offset + i] === row.pin);
+        checkArchive(ids.delete(row.id) && pins.delete(row.pin));
         return { id: row.id, pin: row.pin };
       });
     }

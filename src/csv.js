@@ -83,6 +83,8 @@ export function readCSV(input) {
       }
       value = '';
       closed = false;
+    } else if (c === '\t') {
+      throw new InputError('mixed_separator', `${cells.length + 1}列目にタブがあります。区切りを揃えるか値を引用符で囲んでください。`, start);
     } else if (closed) {
       if (c.trim()) invalid();
     } else if (c === '"') {
@@ -124,25 +126,34 @@ export function pinList(rows) {
   if (columns.length > 1) {
     throw new InputError('pin_column', `${columns.map(i => i + 1).join('・')}列目がPINです。見出しを1つにしてください。`, first.line);
   }
+  if (first.cells.length === 1 && first.cells[0].trim().normalize('NFKC').toUpperCase() === 'ID') {
+    throw new InputError('pin_column', '1列目がIDです。生成したID・PINの2列か、PINだけの一覧を入力してください。', first.line);
+  }
   if (!columns.length && first.cells.length > 1) {
     throw new InputError('pin_column', `1〜${first.cells.length}列目にPINの見出しがありません。該当列の先頭に「PIN」と入力してください。`, first.line);
   }
   const column = columns[0] ?? 0;
   const records = rows.slice(columns.length);
   if (!records.length) throw new InputError('empty', '見出しの下にPINのデータを追加してください。', first.line);
+  const errors = [];
   const positions = new Map();
   const pins = records.map(({ cells, line }) => {
     const pin = cells[column].trim();
+    const marker = pin.normalize('NFKC').toUpperCase();
+    if (marker === 'PIN' || (marker === 'ID' && cells.some(c => c.trim().normalize('NFKC').toUpperCase() === 'PIN'))) {
+      errors.push(new InputError('pin_header', `${column + 1}列目に見出しがあります。リストの途中にある見出しを除き、全行の列順を揃えてください。`, line));
+    }
     if (!positions.has(pin)) positions.set(pin, []);
     positions.get(pin).push(line);
     return pin;
   });
-  const errors = [];
   for (const [pin, lines] of positions) {
     if (!pin || lines.length > 1) {
       const detail = pin ? 'が重複しています。各行を別のPINに直してください。' : 'が空欄です。PINを補ってください。';
-      errors.push(new InputError(pin ? 'duplicate_pin' : 'missing_pin',
-        `${column + 1}列目のPIN（${lines.join('・')}行目）${detail}`, lines[0]));
+      const error = new InputError(pin ? 'duplicate_pin' : 'missing_pin',
+        `${column + 1}列目のPIN（${lines.join('・')}行目）${detail}`, lines[0]);
+      error.lines = lines;
+      errors.push(error);
     }
   }
   return { column, records, pins, errors };

@@ -15,12 +15,12 @@ function readMaster(records, report) {
     if (master.has(key)) {
       const first = master.get(key);
       report('master', 'duplicate_number',
-        `年組番号が重複しています。${first.line}行目「${first.raw}」と${line}行目「${raw}」はどちらも${key}です。名簿を1人1行に直してください。`, line);
+        `年組番号が重複しています。${first.line}行目「${first.raw}」と${line}行目「${raw}」はどちらも${key}です。名簿を1人1行に直してください。`, line, '', [first.line, line]);
     } else master.set(key, { key, id, quota, raw, line });
     if (id && ids.has(id) && ids.get(id).key !== key) {
       const first = ids.get(id);
       report('master', 'duplicate_id',
-        `生徒IDが重複しています。${first.line}行目「${first.raw}」→${first.key}と${line}行目「${raw}」→${key}に異なるIDを割り当ててください。`, line);
+        `生徒IDが重複しています。${first.line}行目「${first.raw}」→${first.key}と${line}行目「${raw}」→${key}に異なるIDを割り当ててください。`, line, '', [first.line, line]);
     } else if (id) ids.set(id, { line, raw, key });
   }
   return master;
@@ -40,12 +40,18 @@ function readAnswers(source, form, report, identities) {
     if (time === null) report(source, 'time', '完了時刻が無効です。年月日と時刻を確認してください（例 2026/06/01 13:05:00）。', line, 'time');
     if (key && name.trim()) {
       // Identity checks precede removal of older submissions.
-      const prior = identities.get(key);
-      if (prior && prior.name !== name) {
-        const same = prior.source === source;
-        report(source, same ? 'name_within' : 'name_across',
-          `${same ? '同じフォーム内' : 'フォーム間'}で氏名が異なります。${sourceLabels[prior.source]}${prior.line}行目「${prior.raw}・${prior.name}」と、この回答「${raw}・${name}」は同じ番号${key}です。元の回答と照合してください。`, line, 'student');
-      } else if (!prior) identities.set(key, { name, line, source, raw });
+      if (!identities.has(key)) identities.set(key, { parent: new Map(), invite: new Map() });
+      const groups = identities.get(key);
+      const same = groups[source];
+      const other = groups[source === 'parent' ? 'invite' : 'parent'];
+      const describe = prior => `${sourceLabels[prior.source]}${prior.line}行目「${prior.raw}・${prior.name}」と、この回答「${raw}・${name}」は同じ番号${key}です。元の回答と照合してください。`;
+      if (same.size && !same.has(name)) {
+        const prior = same.values().next().value;
+        report(source, 'name_within', '同じフォーム内で氏名が異なります。' + describe(prior), line, 'student', [prior.line, line]);
+      }
+      const prior = [...other.values()].find(item => item.name !== name);
+      if (prior) report(source, 'name_across', 'フォーム間で氏名が異なります。' + describe(prior), line, 'student');
+      if (!same.has(name)) same.set(name, { name, line, source, raw });
     }
     const answer = { line, name, time, guests: [] };
     if (source === 'parent') {
@@ -63,7 +69,7 @@ function readAnswers(source, form, report, identities) {
     const value = JSON.stringify([name, answer.count, answer.guests]);
     const sameTime = seenAt.get(identity);
     if (sameTime && sameTime.value !== value) {
-      report(source, 'tie', `${key}の${sameTime.line}行目と${line}行目で完了時刻が同じですが内容が異なります。採用する回答を確認し、片方に絞ってください。`, line, 'time');
+      report(source, 'tie', `${key}の${sameTime.line}行目と${line}行目で完了時刻が同じですが内容が異なります。採用する回答を確認し、片方に絞ってください。`, line, 'time', [sameTime.line, line]);
     } else seenAt.set(identity, { line, value });
     if (!latest.has(key) || latest.get(key).time < time) latest.set(key, answer);
   }
@@ -122,7 +128,8 @@ function buildPlan(master, parents, invitations, limits, pins, slots, report) {
 
 export function inspect(sources, limits) {
   const issues = [], masterRows = [], identities = new Map();
-  const report = (source, code, message, line = 0, field = '') => issues.push({ source, code, message, line, field });
+  const report = (source, code, message, line = 0, field = '', lines = [line]) =>
+    issues.push({ source, code, message, line, field, lines });
   const answers = { parent: new Map(), invite: new Map() };
   const superseded = { parent: 0, invite: 0 };
   let master = new Map();
@@ -135,7 +142,7 @@ export function inspect(sources, limits) {
     }
     if (s.pending) { report(key, 'loading', '読込中です。完了後に検証してください。'); continue; }
     const errors = s.errors.length || !s.fields.length ? s.errors : mappingErrors(s);
-    for (const e of errors) report(key, e.code, e.message, e.line, e.field);
+    for (const e of errors) report(key, e.code, e.message, e.line, e.field, e.lines);
     if (errors.length || key === 'pins') continue;
     if (key === 'master') {
       master = readMaster(s.records, report);

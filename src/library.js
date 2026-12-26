@@ -178,7 +178,7 @@ export function createLibrary(work, useBatch, refresh) {
         if (!root.isConnected) return;
         if (generateNew) {
           showDialog('生成結果', el('div', { class: 'stack', id: 'library' },
-            listBatch(data.history[0], true), note('info', 'このまま結合に使用できます。CSVで渡す場合はID・PINの2列のまま保存します。'),
+            listBatch(data.history[0], true), note('info', 'このまま結合に使用できます。CSVはID・PINの2列のまま保存し、Excelで直接開かず全列を文字列として取り込んでください。'),
             button('生成履歴とバックアップ', openHistory, 'link', 'history')));
         } else feedback.append(note('good', '生成条件をこのブラウザに保存しました。'));
       } catch (error) {
@@ -260,7 +260,7 @@ export function createLibrary(work, useBatch, refresh) {
     }
     root.append(el('div', { class: 'row' }, el('h3', {}, `生成履歴　${format(count)}件（${data.history.length}回）`), retry),
       note('info', store.writable ? 'このブラウザの保存領域から読み込みました。' : display.textContent, '端末やHTMLを替える前にJSONを保存し、新しい環境で復元してください。'),
-      el('p', { class: 'small' }, privacy + ' リセット後は以前の番号との重複を防げません。'),
+      el('p', { class: 'small' }, privacy + ' リセット後は以前の番号との重複を防げません。CSVはExcelで直接開かず全列を文字列として取り込んでください。'),
       actions, message, list);
     showDialog('生成履歴とバックアップ', root);
   }

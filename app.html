@@ -532,11 +532,11 @@ fieldset input:not([type]) { width: 140px; }
       <li>先頭・途中・末尾のほか、招待なし、未発券、上限調整、先頭ゼロや記号がある行をプレビューして試し刷りします。空の枠や「不明」を発券済みとして配付しないでください。</li>
       <li><strong>warnings_list_adjust.csv</strong> は調整があるときだけ保存します。申請・許可・除外内容と理由を照合し、必要な個別連絡に使います。登録用には使いません。</li>
     </ol>
-    <p>CSVを表計算ソフトで直接開くと先頭ゼロや記号が変換されることがあります。確認にはメモ帳や文字列としての取込を使い、元のCSVを上書きしないでください。制御文字・改行・記号を含む場合は発券先とWordでの事前確認が必要です。</p>
+    <p><strong>CSVはExcelなどで直接開かないでください。</strong> 先頭ゼロが失われたり、=・+・-・@ で始まる氏名やID・PINなどが数式として実行されたりするおそれがあります。メモ帳で確認するか、Excelの「データ」から取り込み、全列を文字列に指定します。元のCSVを上書きせず、先頭ゼロ・記号・改行を含む値が発券先とWordでも原本と一致するか確認してください。</p>
   </details>
   <details>
     <summary>Formsの設問と、練習用CSVの例</summary>
-    <p>保護者公開・一般公開の回答は別々に用意します。どちらも年組番号、生徒氏名を必須設問にし、出力した「完了時刻」を残します。保護者は入場予定人数、一般は招待者番号ごとの氏名と続柄を用意します。回答をExcelで開き、CSV UTF-8で保存します。</p>
+    <p>保護者公開・一般公開の回答は別々に用意します。どちらも年組番号、生徒氏名を必須設問にし、出力した「完了時刻」を残します。保護者は入場予定人数、一般は招待者番号ごとの氏名と続柄を用意します。Formsから取得したExcel形式の回答はCSV UTF-8で保存します。CSVとして受け取った場合は、Excelで直接開かずそのまま取り込んでください。</p>
     <p>年組番号は年と組を各1桁、出席番号を2桁にします。組には英字1文字も使えます。例の「1年1組2番」「１－１－０２」は1102と同じです。完了時刻は年月日と時刻を入れます。時差のない記載は日本時間として扱います。</p>
     <p>以下は架空の例です。練習後は画面を開き直してください。実際の登録や配付には使わないでください。</p>
     <h3>割り当てマスター</h3>
@@ -1928,7 +1928,7 @@ function createLibrary(work, useBatch, refresh) {
         if (!root.isConnected) return;
         if (generateNew) {
           showDialog('生成結果', el('div', { class: 'stack', id: 'library' },
-            listBatch(data.history[0], true), note('info', 'このまま結合に使用できます。CSVで渡す場合はID・PINの2列のまま保存します。'),
+            listBatch(data.history[0], true), note('info', 'このまま結合に使用できます。CSVはID・PINの2列のまま保存し、Excelで直接開かず全列を文字列として取り込んでください。'),
             button('生成履歴とバックアップ', openHistory, 'link', 'history')));
         } else feedback.append(note('good', '生成条件をこのブラウザに保存しました。'));
       } catch (error) {
@@ -2010,7 +2010,7 @@ function createLibrary(work, useBatch, refresh) {
     }
     root.append(el('div', { class: 'row' }, el('h3', {}, `生成履歴　${format(count)}件（${data.history.length}回）`), retry),
       note('info', store.writable ? 'このブラウザの保存領域から読み込みました。' : display.textContent, '端末やHTMLを替える前にJSONを保存し、新しい環境で復元してください。'),
-      el('p', { class: 'small' }, privacy + ' リセット後は以前の番号との重複を防げません。'),
+      el('p', { class: 'small' }, privacy + ' リセット後は以前の番号との重複を防げません。CSVはExcelで直接開かず全列を文字列として取り込んでください。'),
       actions, message, list);
     showDialog('生成履歴とバックアップ', root);
   }
@@ -2295,6 +2295,7 @@ function screens(work, navigate, fix) {
     section.replaceChildren(
       note('good', el('strong', {}, `出力可能　${format(t.required)}枚の発券結果を確定しました。`),
         `　保護者券 ${format(t.parents)}枚・招待券 ${format(t.guests)}枚・来場予定 ${format(t.visitors)}人`),
+      note('info', 'CSVはExcelで直接開かず、全列を文字列として取り込んでください。先頭ゼロ・記号・数式誤認を防ぎ、発券先とWordで原本と一致するか確認します。'),
       panel, el('p', { class: 'small muted' }, '「保存操作済み」はブラウザに保存を依頼した状態です。保存先でファイル名・件数・先頭と末尾を確認してください。'),
       adjustments(plan), difference(result.diff),
       el('div', { class: 'actions' }, back, button('データ準備へ戻る', () => navigate(1), 'link', 'edit')));

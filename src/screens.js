@@ -280,6 +280,7 @@ export function screens(work, navigate, fix) {
     section.replaceChildren(
       note('good', el('strong', {}, `出力可能　${format(t.required)}枚の発券結果を確定しました。`),
         `　保護者券 ${format(t.parents)}枚・招待券 ${format(t.guests)}枚・来場予定 ${format(t.visitors)}人`),
+      note('info', 'CSVはExcelで直接開かず、全列を文字列として取り込んでください。先頭ゼロ・記号・数式誤認を防ぎ、発券先とWordで原本と一致するか確認します。'),
       panel, el('p', { class: 'small muted' }, '「保存操作済み」はブラウザに保存を依頼した状態です。保存先でファイル名・件数・先頭と末尾を確認してください。'),
       adjustments(plan), difference(result.diff),
       el('div', { class: 'actions' }, back, button('データ準備へ戻る', () => navigate(1), 'link', 'edit')));
